@@ -16,7 +16,7 @@
    COLOUR black ground, navy band, blue buttons, light blue lines and records, blue for trend lines, yellow for records and the rest bell
    TYPE Barlow Condensed 700 for figures + Barlow
    LAYOUT laptop: log left, progress right, records and history below; phone: band, log, progress, records, history */
-:root{color-scheme:dark;--bg:#06080c;--ink:#eef2f8;--mut:#8e99ab;--line:#202836;--panel:#0f141c;--red:#2563eb;--hdr:#0a1730;--blue:#60a5fa;--yel:#93c5fd;--on:#fff}
+:root{color-scheme:dark;--bg:#06080c;--ink:#eef2f8;--mut:#8e99ab;--line:#202836;--panel:#0f141c;--red:#2563eb;--hdr:#0a1730;--blue:#60a5fa;--yel:#93c5fd;--on:#fff;--mp:#e23a3a;--ms:#ffc72c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
@@ -141,7 +141,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
       <div class="head"><h3 id="musTitle">Muscles worked</h3>
         <div class="btns"><button type="button" class="chip" id="musPrev">‹ Previous</button><button type="button" class="chip" id="musNext">Next ›</button></div></div>
       <svg id="bodySvg" viewBox="0 0 420 416" role="img" aria-labelledby="musTitle"></svg>
-      <div class="legend"><span><i style="background:var(--red)"></i>Main muscles</span><span><i style="background:var(--yel)"></i>Also worked</span><span><i style="background:#3b4659"></i>Rested</span></div>
+      <div class="legend"><span><i style="background:var(--mp)"></i>Main muscles</span><span><i style="background:var(--ms)"></i>Also worked</span><span><i style="background:#3b4659"></i>Rested</span></div>
       <p class="musList" id="musList"></p>
       <p class="note" id="musPrevLine"></p>
     </div>
@@ -392,7 +392,7 @@ const SHAPES={
   back:{sym:[['lats','<path d="M98 96 L77 84 Q70 122 86 152 L98 150 Z"/>'],['shoulders','<ellipse cx="64" cy="82" rx="14" ry="13"/>'],['triceps','<ellipse cx="57" cy="114" rx="9" ry="20" transform="rotate(8 57 114)"/>'],['forearms','<ellipse cx="50" cy="158" rx="8" ry="22" transform="rotate(10 50 158)"/>'],['glutes','<ellipse cx="89" cy="188" rx="12" ry="15"/>'],['hamstrings','<ellipse cx="86" cy="244" rx="13" ry="36"/>'],['calves','<ellipse cx="85" cy="324" rx="10" ry="27"/>']],
         mid:[['traps','<path d="M100 50 L76 72 L100 116 L124 72 Z"/>'],['lowerback','<rect x="89" y="150" width="22" height="22" rx="5"/>']],extra:''}};
 function figure(side,w,x){
-  const col=k=>w.p[k]?'var(--red)':w.s[k]?'var(--yel)':'#3b4659';
+  const col=k=>w.p[k]?'var(--mp)':w.s[k]?'var(--ms)':'#3b4659';
   const part=([k,svg])=>`<g fill="${col(k)}" stroke="var(--panel)" stroke-width="2.5"><title>${MUS_NAMES[k]}</title>${svg}</g>`;
   const S=SHAPES[side],half=S.sym.map(part).join('');
   return `<g transform="translate(${x} 0)"><g fill="#242c39">${BODY_MID}${ARM}${LEG}<g transform="translate(200 0) scale(-1 1)">${ARM}${LEG}</g></g>`

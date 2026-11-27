@@ -1,5 +1,5 @@
 // Lift Log offline support: the app shell is cached so it opens without signal at the gym.
-const CACHE = 'lift-log-v2';
+const CACHE = 'lift-log-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
