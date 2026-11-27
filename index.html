@@ -75,6 +75,15 @@ button:active{transform:translateY(1px)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 svg text{font:14px Barlow,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 svg .val{font:700 16px "Barlow Condensed",sans-serif;fill:var(--ink)}
+.mus{display:grid;gap:10px}
+#bodySvg{display:block;width:100%;height:auto;max-height:440px}
+#bodySvg text{font:600 15px Barlow,sans-serif;fill:var(--mut);stroke:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.musList{margin:0;font-size:15px}
+.musList b{font-weight:600}
+.chip[disabled]{opacity:.4;cursor:default}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 16px}
 .head select{width:auto;max-width:100%}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -128,6 +137,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
       <label class="chk" for="autoRest"><input id="autoRest" type="checkbox" checked>Start the rest timer after each set</label>
     </form>
     <div class="card" id="day" aria-live="polite"></div>
+    <div class="card mus" id="musCard">
+      <div class="head"><h3 id="musTitle">Muscles worked</h3>
+        <div class="btns"><button type="button" class="chip" id="musPrev">‹ Previous</button><button type="button" class="chip" id="musNext">Next ›</button></div></div>
+      <svg id="bodySvg" viewBox="0 0 420 416" role="img" aria-labelledby="musTitle"></svg>
+      <div class="legend"><span><i style="background:var(--red)"></i>Main muscles</span><span><i style="background:var(--yel)"></i>Also worked</span><span><i style="background:#3b4659"></i>Rested</span></div>
+      <p class="musList" id="musList"></p>
+      <p class="note" id="musPrevLine"></p>
+    </div>
   </section>
 
   <section aria-labelledby="progH">
@@ -340,7 +357,68 @@ function renderNudge(){
   $('#uKg').setAttribute('aria-pressed',prefs.unit==='kg');$('#uLb').setAttribute('aria-pressed',prefs.unit==='lb');
 }
 
-function renderAll(){renderStatus();renderWeek();renderLists();renderDay();draw();renderCal();renderRecords();renderHistory()}
+/* muscles worked */
+const MUS_NAMES={chest:'Chest',shoulders:'Shoulders',biceps:'Biceps',triceps:'Triceps',forearms:'Forearms',abs:'Abs',obliques:'Obliques',traps:'Traps',lats:'Lats',lowerback:'Lower back',glutes:'Glutes',quads:'Quads',hamstrings:'Hamstrings',calves:'Calves'};
+const RULES=[
+  [/leg\s*curl|hamstring/,['hamstrings'],[]],
+  [/leg\s*ext/,['quads'],[]],
+  [/calf/,['calves'],[]],
+  [/leg\s*raise|crunch|sit-?up|plank|\babs?\b|knee\s*raise/,['abs'],['obliques']],
+  [/hip\s*thrust|glute|bridge/,['glutes'],['hamstrings']],
+  [/romanian|straight-?leg|stiff|rdl/,['hamstrings','glutes'],['lowerback']],
+  [/deadlift/,['hamstrings','glutes','lowerback'],['quads','traps','forearms']],
+  [/squat|leg\s*press|lunge|split|step-?up/,['quads','glutes'],['hamstrings']],
+  [/shrug/,['traps'],['forearms']],
+  [/upright\s*row/,['shoulders','traps'],['biceps']],
+  [/lateral|rear\s*delt|face\s*pull|front\s*raise/,['shoulders'],['traps']],
+  [/shoulder\s*press|overhead|military|arnold/,['shoulders'],['triceps']],
+  [/pull-?down|pull-?up|chin/,['lats'],['biceps','shoulders']],
+  [/row/,['lats','traps'],['biceps','shoulders']],
+  [/tricep|press-?down|push-?down|skull|kickback/,['triceps'],[]],
+  [/\bdips?\b/,['triceps','chest'],['shoulders']],
+  [/hammer/,['biceps','forearms'],[]],
+  [/curl/,['biceps'],['forearms']],
+  [/bench|chest|push-?up|fly|pec/,['chest'],['triceps','shoulders']]];
+const musclesOf=ex=>{const n=ex.toLowerCase();for(const[re,p,s]of RULES)if(re.test(n))return{p,s};return null};
+function workMap(arr){const p={},s={},un=new Set();
+  arr.forEach(x=>{const m=musclesOf(x.ex);if(!m){un.add(x.ex);return}m.p.forEach(k=>p[k]=(p[k]||0)+1);m.s.forEach(k=>s[k]=(s[k]||0)+1)});
+  Object.keys(p).forEach(k=>delete s[k]);return{p,s,un:[...un]}}
+const ARM='<path d="M56 74 Q44 90 46 120 L40 170 L42 186 L56 186 L58 168 L67 124 L73 90 Z"/><ellipse cx="48" cy="194" rx="7" ry="10"/>';
+const LEG='<path d="M74 166 L100 172 L99 232 L96 292 L94 372 L92 396 L74 396 L76 372 L74 292 L72 232 Z"/>';
+const BODY_MID='<ellipse cx="100" cy="28" rx="16" ry="20"/><rect x="92" y="44" width="16" height="18"/><path d="M76 58 L124 58 L138 80 L130 120 L126 172 L74 172 L70 120 L62 80 Z"/>';
+const SHAPES={
+  front:{sym:[['traps','<path d="M93 57 L74 70 L93 66 Z"/>'],['shoulders','<ellipse cx="64" cy="82" rx="14" ry="13"/>'],['chest','<path d="M98 70 L77 72 Q68 96 80 106 Q92 110 98 104 Z"/>'],['biceps','<ellipse cx="57" cy="114" rx="9" ry="20" transform="rotate(8 57 114)"/>'],['forearms','<ellipse cx="50" cy="158" rx="8" ry="22" transform="rotate(10 50 158)"/>'],['obliques','<path d="M86 112 L77 110 Q73 140 82 166 L86 166 Z"/>'],['quads','<ellipse cx="86" cy="236" rx="14" ry="40"/>']],
+         mid:[['abs','<rect x="88" y="110" width="24" height="58" rx="6"/>']],extra:'<path d="M100 112V166M88 129H112M88 148H112" stroke="var(--panel)" stroke-width="2" fill="none"/>'},
+  back:{sym:[['lats','<path d="M98 96 L77 84 Q70 122 86 152 L98 150 Z"/>'],['shoulders','<ellipse cx="64" cy="82" rx="14" ry="13"/>'],['triceps','<ellipse cx="57" cy="114" rx="9" ry="20" transform="rotate(8 57 114)"/>'],['forearms','<ellipse cx="50" cy="158" rx="8" ry="22" transform="rotate(10 50 158)"/>'],['glutes','<ellipse cx="89" cy="188" rx="12" ry="15"/>'],['hamstrings','<ellipse cx="86" cy="244" rx="13" ry="36"/>'],['calves','<ellipse cx="85" cy="324" rx="10" ry="27"/>']],
+        mid:[['traps','<path d="M100 50 L76 72 L100 116 L124 72 Z"/>'],['lowerback','<rect x="89" y="150" width="22" height="22" rx="5"/>']],extra:''}};
+function figure(side,w,x){
+  const col=k=>w.p[k]?'var(--red)':w.s[k]?'var(--yel)':'#3b4659';
+  const part=([k,svg])=>`<g fill="${col(k)}" stroke="var(--panel)" stroke-width="2.5"><title>${MUS_NAMES[k]}</title>${svg}</g>`;
+  const S=SHAPES[side],half=S.sym.map(part).join('');
+  return `<g transform="translate(${x} 0)"><g fill="#242c39">${BODY_MID}${ARM}${LEG}<g transform="translate(200 0) scale(-1 1)">${ARM}${LEG}</g></g>`
+    +half+`<g transform="translate(200 0) scale(-1 1)">${half}</g>`+S.mid.map(part).join('')+S.extra
+    +`<text x="100" y="413" text-anchor="middle">${side==='front'?'Front':'Back'}</text></g>`;
+}
+const musNames=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k])=>MUS_NAMES[k]);
+let musDate=null;
+function renderMuscles(){
+  const v=view(),ds=Object.keys(v).sort();
+  if(!ds.length){$('#bodySvg').innerHTML=figure('front',{p:{},s:{}},0)+figure('back',{p:{},s:{}},220);$('#musList').textContent='Log a workout to see the muscles you trained.';$('#musPrevLine').textContent='';$('#musPrev').disabled=$('#musNext').disabled=true;return}
+  let d=musDate&&v[musDate]?musDate:null;
+  if(!d){const ld=$('#date').value||today;d=v[ld]?ld:(ds.filter(x=>x<=ld).pop()||ds[ds.length-1])}
+  musDate=d;const i=ds.indexOf(d),w=workMap(v[d]);
+  $('#bodySvg').innerHTML=figure('front',w,0)+figure('back',w,220);
+  $('#musTitle').textContent='Muscles worked · '+(d===today?'Today':fmtDay(d));
+  const main=Object.entries(w.p).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${MUS_NAMES[k]} <span style="color:var(--mut)">${n} ${n===1?'set':'sets'}</span>`);
+  const also=musNames(w.s);
+  $('#musList').innerHTML=(main.length?`<b>Main:</b> ${main.join(', ')}`:'')+(also.length?`<br><b>Also worked:</b> ${also.join(', ')}`:'')+(w.un.length?`<br><span style="color:var(--mut)">Not mapped yet: ${w.un.map(esc).join(', ')}</span>`:'');
+  if(i>0){const pd=ds[i-1],pw=workMap(v[pd]),pm=musNames(pw.p);$('#musPrevLine').textContent=`Workout before, ${fmtDay(pd)}: ${pm.length?pm.join(', '):'no mapped muscles'}`}else $('#musPrevLine').textContent='This is your first logged workout.';
+  $('#musPrev').disabled=i<=0;$('#musNext').disabled=i>=ds.length-1;
+}
+$('#musPrev').addEventListener('click',()=>{const ds=Object.keys(view()).sort(),i=ds.indexOf(musDate);if(i>0){musDate=ds[i-1];renderMuscles()}});
+$('#musNext').addEventListener('click',()=>{const ds=Object.keys(view()).sort(),i=ds.indexOf(musDate);if(i>=0&&i<ds.length-1){musDate=ds[i+1];renderMuscles()}});
+
+function renderAll(){renderStatus();renderWeek();renderLists();renderDay();renderMuscles();draw();renderCal();renderRecords();renderHistory()}
 
 function toast(msg,canUndo){$('#toastMsg').textContent=msg;$('#toastBtn').hidden=!canUndo;$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').hidden=true,6000)}
 
@@ -362,7 +440,7 @@ $('#stop').addEventListener('click',()=>{clearInterval(tick);$('#bar').classList
 $('#date').value=today;$('#date').max=today;
 $('#ex').value=prefs.ex||'';$('#autoRest').checked=prefs.auto!==false;
 $('#autoRest').addEventListener('change',e=>{prefs.auto=e.target.checked;savePrefs()});
-$('#date').addEventListener('change',renderDay);
+$('#date').addEventListener('change',()=>{musDate=null;renderDay();renderMuscles()});
 $('#ex').addEventListener('change',()=>{const ex=$('#ex').value.trim();const all=Object.entries(real).sort((a,b)=>a[0]<b[0]?1:-1);
   for(const[,a]of all){const s=[...a].reverse().find(s=>s.ex===ex);if(s){$('#w').value=s.w>0?fw(s.w):'';$('#r').value=s.r;break}}});
 $('#form').addEventListener('submit',e=>{e.preventDefault();
@@ -373,7 +451,7 @@ $('#form').addEventListener('submit',e=>{e.preventDefault();
   if(date>today)return $('#err').textContent='That day hasn’t happened yet.';
   $('#err').textContent='';
   const set={ex,w:Math.round(fromU(w)*1000)/1000,r,t:Date.now()};
-  real[date]=[...(real[date]||[]),set];lastAdded=real[date].length-1;
+  real[date]=[...(real[date]||[]),set];lastAdded=real[date].length-1;musDate=date;
   prefs.ex=ex;savePrefs();persist(date);renderAll();
   if($('#autoRest').checked)startRest(prefs.rest||90);
 });
@@ -390,7 +468,7 @@ $('#uKg').addEventListener('click',()=>setUnit('kg'));$('#uLb').addEventListener
 $('#chartEx').addEventListener('change',e=>{chartEx=e.target.value;draw()});
 $('#q').addEventListener('input',()=>{shown=12;renderHistory()});
 $('#more').addEventListener('click',()=>{shown+=12;renderHistory()});
-$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b)return;$('#date').value=b.dataset.open;renderDay();$('#logH').scrollIntoView({behavior:'smooth'})});
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b)return;$('#date').value=b.dataset.open;musDate=b.dataset.open;renderDay();renderMuscles();$('#logH').scrollIntoView({behavior:'smooth'})});
 
 /* import, backup, install */
 function mergeSets(date,incoming){const cur=real[date]||[],seen=new Set(cur.map(s=>s.t));const add=incoming.filter(s=>!seen.has(s.t));if(!add.length)return 0;real[date]=[...cur,...add].sort((a,b)=>a.t-b.t);persist(date);return add.length}
